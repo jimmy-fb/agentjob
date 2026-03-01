@@ -1,0 +1,57 @@
+# ============================================================
+# Job Search Configuration
+# ============================================================
+# Edit these settings to match your job search criteria.
+# The scraper will search LinkedIn for jobs matching ALL of
+# the search queries listed below.
+# ============================================================
+
+search:
+  # Each query is a separate LinkedIn search.
+  # You can add as many as you want.
+  # Queries are auto-generated from your resume by AI.
+  # These are fallback queries if AI extraction fails.
+  # The location field is also used as default for AI-generated queries.
+  queries:
+    - keywords: "Solutions Engineer Data AI"
+      location: "India"
+    - keywords: "Pre Sales Engineer Data"
+      location: "India"
+
+  # Search multiple locations - the agent will run queries for each
+  locations:
+    - "India"
+    - "Remote"
+    - "Singapore"
+    - "United States"
+
+  # How many jobs to fetch per query (max ~25 per page)
+  max_jobs_per_query: 3
+
+  # Filter by experience level (optional)
+  # Options: internship, entry_level, associate, mid_senior, director, executive
+  experience_level: "mid_senior"
+
+  # Filter by job type (optional)
+  # Options: full_time, part_time, contract, temporary, internship
+  job_type: "full_time"
+
+  # Filter by remote (optional)
+  # Options: on_site, remote, hybrid
+  remote: ""
+
+# ============================================================
+# Schedule Settings
+# ============================================================
+schedule:
+  # Time to run daily (24-hour format)
+  run_at: "18:00"
+
+# ============================================================
+# AI Settings
+# ============================================================
+ai:
+  # OpenAI model to use for resume tailoring
+  model: "gpt-4o-mini"
+  # Max tokens for resume generation
+  max_tokens: 2000

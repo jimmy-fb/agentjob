@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Job Agent</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div class="header">
+    <h1>AI Job Agent</h1>
+    <p>Upload resume &rarr; Configure &rarr; Browse jobs &rarr; Tailor &amp; download</p>
+</div>
+
+<div class="steps-bar">
+    <div class="step-indicator active" id="si-1"><span class="num">1</span> Upload</div>
+    <div class="step-connector" id="sc-1"></div>
+    <div class="step-indicator" id="si-2"><span class="num">2</span> Configure</div>
+    <div class="step-connector" id="sc-2"></div>
+    <div class="step-indicator" id="si-3"><span class="num">3</span> Select Jobs</div>
+    <div class="step-connector" id="sc-3"></div>
+    <div class="step-indicator" id="si-4"><span class="num">4</span> Results</div>
+</div>
+
+<div class="container">
+
+    <!-- ======== STEP 1: Upload ======== -->
+    <div class="step-panel active" id="step-1">
+        <div class="card">
+            <h2>Upload Your Resume</h2>
+            <p class="subtitle">Upload a PDF. AI will extract your skills, roles, and generate a custom prompt.</p>
+            <div class="upload-area" id="upload-area">
+                <div class="icon">&#128196;</div>
+                <p>Drag &amp; drop your resume PDF here, or <strong>click to browse</strong></p>
+                <div class="filename" id="file-name" style="display:none"></div>
+            </div>
+            <input type="file" id="file-input" accept=".pdf" style="display:none">
+            <div class="btn-group">
+                <button class="btn btn-primary" id="upload-btn" disabled>Upload &amp; Analyze</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======== STEP 2: Configure ======== -->
+    <div class="step-panel" id="step-2">
+        <div class="card">
+            <h2>Your Skills</h2>
+            <p class="subtitle">Click to select/deselect skills extracted from your resume.</p>
+            <div class="chips" id="skills-chips"></div>
+        </div>
+        <div class="card">
+            <h2>Target Roles</h2>
+            <p class="subtitle">Select roles to search for on LinkedIn.</p>
+            <div class="chips" id="roles-chips"></div>
+        </div>
+        <div class="card">
+            <h2>Locations</h2>
+            <p class="subtitle">Where should we search?</p>
+            <div class="location-grid" id="locations-grid">
+                <label class="location-item"><input type="checkbox" value="India" checked> India</label>
+                <label class="location-item"><input type="checkbox" value="Remote" checked> Remote</label>
+                <label class="location-item"><input type="checkbox" value="Singapore"> Singapore</label>
+                <label class="location-item"><input type="checkbox" value="United States"> United States</label>
+                <label class="location-item"><input type="checkbox" value="United Kingdom"> United Kingdom</label>
+                <label class="location-item"><input type="checkbox" value="Germany"> Germany</label>
+                <label class="location-item"><input type="checkbox" value="Canada"> Canada</label>
+                <label class="location-item"><input type="checkbox" value="Australia"> Australia</label>
+            </div>
+        </div>
+        <div class="card">
+            <h2>Custom Prompt</h2>
+            <p class="subtitle">AI-generated from your resume. Edit to fine-tune how resumes get tailored.</p>
+            <textarea class="prompt-textarea" id="custom-prompt"></textarea>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-outline" onclick="goToStep(1)">Back</button>
+            <button class="btn btn-primary" id="search-btn">Search Jobs</button>
+        </div>
+    </div>
+
+    <!-- ======== STEP 3: Select Jobs ======== -->
+    <div class="step-panel" id="step-3">
+        <!-- Scrape progress -->
+        <div class="card" id="scrape-progress-card">
+            <h2><span class="spinner" id="scrape-spinner"></span> &nbsp;Searching LinkedIn...</h2>
+            <p class="subtitle">Scraping job listings (no GPT tokens used - this is free!)</p>
+            <div class="progress-panel" id="scrape-log"></div>
+        </div>
+
+        <!-- Job selection (shown after scrape) -->
+        <div id="job-selection" style="display:none">
+            <div class="card">
+                <h2>Select Jobs to Apply For</h2>
+                <p class="subtitle">
+                    Pick the jobs you're interested in. We'll <strong>only use GPT tokens</strong> for the ones you select.
+                    <span id="job-count-label"></span>
+                </p>
+                <div style="margin-bottom:12px; display:flex; gap:8px;">
+                    <button class="btn btn-outline" onclick="selectAllJobs(true)" style="padding:6px 14px; font-size:12px;">Select All</button>
+                    <button class="btn btn-outline" onclick="selectAllJobs(false)" style="padding:6px 14px; font-size:12px;">Deselect All</button>
+                </div>
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th style="width:40px;"></th>
+                            <th>Job Title</th>
+                            <th>Company</th>
+                            <th>Location</th>
+                        </tr>
+                    </thead>
+                    <tbody id="jobs-tbody"></tbody>
+                </table>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-outline" onclick="goToStep(2)">Back</button>
+                <button class="btn btn-primary" id="tailor-btn">
+                    Tailor Resumes (<span id="selected-count">0</span> selected)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======== STEP 4: Results ======== -->
+    <div class="step-panel" id="step-4">
+        <!-- Tailor progress -->
+        <div class="card" id="tailor-progress-card">
+            <h2><span class="spinner" id="tailor-spinner"></span> &nbsp;Tailoring resumes with AI...</h2>
+            <p class="subtitle">Generating personalized resumes for your selected jobs.</p>
+            <div class="progress-panel" id="tailor-log"></div>
+        </div>
+
+        <!-- Final results -->
+        <div id="final-results" style="display:none">
+            <div class="card">
+                <h2>Your Tailored Resumes</h2>
+                <p class="subtitle">Download the PDFs and apply!</p>
+                <div class="stats-row" id="stats-row"></div>
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>Job Title</th>
+                            <th>Company</th>
+                            <th>Location</th>
+                            <th>Match</th>
+                            <th>Resume</th>
+                        </tr>
+                    </thead>
+                    <tbody id="results-body"></tbody>
+                </table>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-outline" onclick="startOver()">Start Over</button>
+                <button class="btn btn-outline" onclick="goToStep(3)">Select More Jobs</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loading">
+    <div class="loading-box">
+        <div class="spinner"></div>
+        <p id="loading-text">Analyzing your resume...</p>
+    </div>
+</div>
+
+<script>
+let selectedFile = null;
+let allSkills = [], allRoles = [];
+let selectedSkills = new Set(), selectedRoles = new Set();
+let scrapedJobs = [];
+let selectedJobIds = new Set();
+
+// ---- Step Nav ----
+function goToStep(n) {
+    document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById(`step-${n}`).classList.add('active');
+    for (let i = 1; i <= 4; i++) {
+        const ind = document.getElementById(`si-${i}`);
+        ind.classList.remove('active','done');
+        if (i < n) ind.classList.add('done');
+        else if (i === n) ind.classList.add('active');
+        if (i < 4) document.getElementById(`sc-${i}`).classList.toggle('done', i < n);
+    }
+    window.scrollTo(0,0);
+}
+
+// ---- Step 1: Upload ----
+const uploadArea = document.getElementById('upload-area');
+const fileInput = document.getElementById('file-input');
+const uploadBtn = document.getElementById('upload-btn');
+
+uploadArea.addEventListener('click', () => fileInput.click());
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+uploadArea.addEventListener('drop', e => {
+    e.preventDefault(); uploadArea.classList.remove('dragover');
+    if (e.dataTransfer.files.length) pickFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) pickFile(fileInput.files[0]); });
+
+function pickFile(f) {
+    if (!f.name.endsWith('.pdf')) { alert('PDF only'); return; }
+    selectedFile = f;
+    document.getElementById('file-name').textContent = f.name;
+    document.getElementById('file-name').style.display = 'block';
+    uploadBtn.disabled = false;
+}
+
+uploadBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    showLoading('Analyzing your resume with AI...');
+    const fd = new FormData();
+    fd.append('resume', selectedFile);
+    try {
+        const r = await (await fetch('/api/upload', {method:'POST', body:fd})).json();
+        if (r.error) { alert(r.error); hideLoading(); return; }
+        allSkills = r.skills||[]; allRoles = r.roles||[];
+        selectedSkills = new Set(allSkills); selectedRoles = new Set(allRoles);
+        renderChips('skills-chips', allSkills, selectedSkills);
+        renderChips('roles-chips', allRoles, selectedRoles);
+        document.getElementById('custom-prompt').value = r.suggested_prompt||'';
+        hideLoading(); goToStep(2);
+    } catch(e) { alert('Upload failed: '+e.message); hideLoading(); }
+});
+
+// ---- Chips ----
+function renderChips(id, items, set) {
+    const c = document.getElementById(id); c.innerHTML = '';
+    items.forEach(item => {
+        const d = document.createElement('div');
+        d.className = 'chip'+(set.has(item)?' selected':'');
+        d.textContent = item;
+        d.onclick = () => { set.has(item)?set.delete(item):set.add(item); d.classList.toggle('selected'); };
+        c.appendChild(d);
+    });
+}
+
+// ---- Step 2: Search ----
+document.getElementById('search-btn').addEventListener('click', async () => {
+    const locs = Array.from(document.querySelectorAll('#locations-grid input:checked')).map(c=>c.value);
+    const roles = Array.from(selectedRoles);
+    if (!roles.length) { alert('Select at least one role'); return; }
+    if (!locs.length) { alert('Select at least one location'); return; }
+
+    goToStep(3);
+    document.getElementById('scrape-log').innerHTML = '';
+    document.getElementById('scrape-progress-card').style.display = 'block';
+    document.getElementById('job-selection').style.display = 'none';
+    document.getElementById('scrape-spinner').style.display = 'inline-block';
+
+    await fetch('/api/scrape', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({roles, locations:locs, custom_prompt: document.getElementById('custom-prompt').value})
+    });
+
+    const es = new EventSource('/api/scrape/stream');
+    const log = document.getElementById('scrape-log');
+    es.onmessage = e => {
+        const d = JSON.parse(e.data);
+        if (d.type === 'log') {
+            const l = document.createElement('div');
+            l.className = 'log-line' + (d.message.includes('Error')||d.message.includes('ERROR')?' error':'');
+            l.textContent = d.message; log.appendChild(l); log.scrollTop=log.scrollHeight;
+        }
+        if (d.type === 'complete') {
+            es.close();
+            document.getElementById('scrape-spinner').style.display = 'none';
+            showJobSelection(d.jobs||[]);
+        }
+    };
+    es.onerror = () => { es.close(); document.getElementById('scrape-spinner').style.display='none'; };
+});
+
+// ---- Step 3: Job Selection ----
+function showJobSelection(jobs) {
+    scrapedJobs = jobs;
+    selectedJobIds = new Set(jobs.filter(j=>j.has_description).map(j=>j.id));
+
+    document.getElementById('job-selection').style.display = 'block';
+    document.getElementById('job-count-label').textContent = `(${jobs.length} jobs found)`;
+
+    const tbody = document.getElementById('jobs-tbody');
+    tbody.innerHTML = '';
+
+    if (!jobs.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:32px; color:var(--text-light);">No jobs found. Go back and try different roles or locations.</td></tr>';
+        return;
+    }
+
+    jobs.forEach(job => {
+        const tr = document.createElement('tr');
+        tr.style.cursor = 'pointer';
+        const disabled = !job.has_description;
+        tr.innerHTML = `
+            <td><input type="checkbox" class="job-cb" data-id="${job.id}" ${disabled?'disabled':''} ${(!disabled&&selectedJobIds.has(job.id))?'checked':''}></td>
+            <td><a href="${job.url}" target="_blank" class="job-link">${job.title}</a>
+                ${disabled?'<div style="font-size:11px;color:var(--danger);">No description available</div>':''}
+                ${job.description_preview?`<div style="font-size:12px;color:var(--text-light);margin-top:4px;">${job.description_preview}</div>`:''}
+            </td>
+            <td>${job.company}</td>
+            <td>${job.location}</td>
+        `;
+        tr.addEventListener('click', e => {
+            if (e.target.tagName === 'A' || e.target.tagName === 'INPUT') return;
+            const cb = tr.querySelector('.job-cb');
+            if (cb.disabled) return;
+            cb.checked = !cb.checked;
+            cb.checked ? selectedJobIds.add(job.id) : selectedJobIds.delete(job.id);
+            updateSelectedCount();
+        });
+        const cb = tr.querySelector('.job-cb');
+        if (cb) {
+            cb.addEventListener('change', () => {
+                cb.checked ? selectedJobIds.add(job.id) : selectedJobIds.delete(job.id);
+                updateSelectedCount();
+            });
+        }
+        tbody.appendChild(tr);
+    });
+
+    updateSelectedCount();
+}
+
+function selectAllJobs(select) {
+    document.querySelectorAll('.job-cb').forEach(cb => {
+        if (!cb.disabled) { cb.checked = select; select?selectedJobIds.add(+cb.dataset.id):selectedJobIds.delete(+cb.dataset.id); }
+    });
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    document.getElementById('selected-count').textContent = selectedJobIds.size;
+    document.getElementById('tailor-btn').disabled = selectedJobIds.size === 0;
+}
+
+// ---- Step 3 -> 4: Tailor ----
+document.getElementById('tailor-btn').addEventListener('click', async () => {
+    if (!selectedJobIds.size) { alert('Select at least one job'); return; }
+
+    goToStep(4);
+    document.getElementById('tailor-log').innerHTML = '';
+    document.getElementById('tailor-progress-card').style.display = 'block';
+    document.getElementById('final-results').style.display = 'none';
+    document.getElementById('tailor-spinner').style.display = 'inline-block';
+
+    await fetch('/api/tailor', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({selected_ids: Array.from(selectedJobIds)})
+    });
+
+    const es = new EventSource('/api/tailor/stream');
+    const log = document.getElementById('tailor-log');
+    es.onmessage = e => {
+        const d = JSON.parse(e.data);
+        if (d.type === 'log') {
+            const l = document.createElement('div');
+            l.className = 'log-line'+(d.message.includes('Error')?' error':d.message.includes('Score')?' success':'');
+            l.textContent = d.message; log.appendChild(l); log.scrollTop=log.scrollHeight;
+        }
+        if (d.type === 'complete') {
+            es.close();
+            document.getElementById('tailor-spinner').style.display = 'none';
+            showFinalResults(d.results||[]);
+        }
+    };
+    es.onerror = () => { es.close(); document.getElementById('tailor-spinner').style.display='none'; };
+});
+
+// ---- Step 4: Results ----
+function showFinalResults(results) {
+    document.getElementById('final-results').style.display = 'block';
+
+    const avg = results.length ? Math.round(results.reduce((s,r)=>s+r.match_score,0)/results.length) : 0;
+    document.getElementById('stats-row').innerHTML = `
+        <div class="stat-card"><div class="value">${results.length}</div><div class="label">Resumes Ready</div></div>
+        <div class="stat-card"><div class="value">${avg}%</div><div class="label">Avg Match</div></div>
+    `;
+
+    const tbody = document.getElementById('results-body');
+    tbody.innerHTML = '';
+    if (!results.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--text-light);">No results.</td></tr>';
+        return;
+    }
+    results.forEach(j => {
+        const sc = j.match_score>=85?'high':j.match_score>=75?'medium':'low';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><a href="${j.url}" target="_blank" class="job-link">${j.title}</a>
+                <div style="font-size:12px;color:var(--text-light);margin-top:4px;">${j.tailoring_notes}</div></td>
+            <td>${j.company}</td>
+            <td>${j.location}</td>
+            <td><span class="score-badge ${sc}">${j.match_score}%</span></td>
+            <td><a href="/api/download/${j.pdf_filename}" class="download-btn">PDF</a></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// ---- Helpers ----
+async function startOver() { await fetch('/api/reset',{method:'POST'}); location.reload(); }
+function showLoading(t) { document.getElementById('loading-text').textContent=t; document.getElementById('loading').classList.add('active'); }
+function hideLoading() { document.getElementById('loading').classList.remove('active'); }
+</script>
+</body>
+</html>

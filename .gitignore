@@ -1,0 +1,8 @@
+.env
+output/
+__pycache__/
+*.pyc
+base_resume.pdf
+.claude/
+uploads/
+=3.0.0
